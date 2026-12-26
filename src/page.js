@@ -1,5 +1,5 @@
 /* what-moved: the page. (MIT) */
-const wrist = k => /wrist|hand|grip/i.test(k), clean = s => s.trim().replace(/^https?:\/\/huggingface\.co\/(datasets\/)?/, '').split(/[?#]/)[0].split('/').slice(0, 2).join('/')
+const wrist = k => /wrist|hand|grip/i.test(k)
 const EXAMPLE = JSON.parse($('#example').textContent || '{}'), HF = 'lerobot/svla_so101_pickplace'
 let run = 0, shown = null                                  // shown: what is on the page now: {set, late, recs, sel, first, second, own}
 const folders = [null, null]
@@ -9,16 +9,16 @@ const folders = [null, null]
 const hang = (M, px) => { if (!M || !(px >= 2.5)) return 0; const p = Look.parts(M), v = Math.abs(p.dy) >= Math.abs(p.dx) ? p.dy : p.dx; return (v < 0 ? -1 : 1) * Math.min(.2, .05 + px / 220) }
 function head(text, off = 0, pre = '') { const h = $('#head'); if (h.dataset.text !== text) { h.dataset.text = text; for (const s of h.children) s.textContent = text } h.style.setProperty('--off', off + 'em'); $('#pre').textContent = pre; $('#pre').hidden = !pre; shown && (shown.off = off) }
 const tell = t => { $('#text').textContent = t }
-const parts = { ask: '#ask', play: '#play', live: '#livebar', cameras: '#cameras', time: '#time', next: '#next', stage: '#stage', keep: '#keep', modes: '#modes' }
-const only = (...names) => { const live = names.includes('live'); document.body.classList.toggle('live', live); if (!live) document.body.classList.remove('guide'); for (const [n, q] of Object.entries(parts)) $(q).hidden = n === 'ask' ? live : !names.includes(n) }
+const parts = { ask: '#ask', play: '#play', more: '#more', live: '#livebar', cameras: '#cameras', time: '#time', next: '#next', stage: '#stage', keep: '#keep', modes: '#modes' }
+const only = (...names) => { const live = names.includes('live'); document.body.classList.toggle('live', live); document.body.classList.toggle('idle', names.includes('play')); if (!live) document.body.classList.remove('guide'); for (const [n, q] of Object.entries(parts)) $(q).hidden = n === 'ask' ? live : !names.includes(n) }
 
 // ---------------------------------------------------------------- the example that needs no network
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), filesOf = name => { const L = Object.entries(EXAMPLE[name]).map(([p, b]) => { const f = new File([bytes(b)], p.split('/').pop()); f.path = p; return f }); L.name = name === 'desk' ? 'example/desk' : 'example/desk_today'; return L }
 const picture = s => new Promise((ok, no) => { const i = new Image; i.onload = () => ok(i); i.onerror = no; i.src = 'data:image/jpeg;base64,' + s })
 const toy = { x: 0, y: 0, r: 0, canvas: el('canvas', { width: 640, height: 480 }) }
 async function idle() {
-  const me = ++run; stopLive(); shown = null; window.report = null; busy(false); only('stage', 'play'); Stage.look('seam'); fill(0, ''); fill(1, ''); choose('run'); address('')
-  head('Does the camera stand where it stood?', .1, 'Your policy worked. Now it does not.'); tell('When somebody pushes the camera by a few pixels, no log says so. This page compares the pictures, says how far it moved, and helps you to put it back.')
+  const me = ++run; stopLive(); shown = null; window.report = null; busy(false); only('stage', 'play', 'more'); Stage.look('seam'); fill(0, ''); fill(1, ''); choose('run'); address('')
+  head('Does the camera stand where it stood?', .1, 'Your policy worked. Now it does not.'); tell('When somebody pushes the camera by a few pixels, no log says so. This page compares the pictures of your LeRobot recording with today, says how far the camera moved, and helps you to put it back. Nothing is uploaded.')
   if (!EXAMPLE.then) return; const [a, b] = await Promise.all([picture(EXAMPLE.then), picture(EXAMPLE.now)]); if (me !== run) return
   Object.assign(toy, { x: 0, y: 0, r: 0, wide: b, ref: Scan.grey(a), a }); turnToy(null, true)
 }
@@ -27,7 +27,7 @@ function turnToy(way, first) {
   const s = { left: ['x', -1], right: ['x', 1], up: ['y', -1], down: ['y', 1], ccw: ['r', -1], cw: ['r', 1] }[way]; if (s) { const r = toy.now, need = r && Look.parts(r.M), left = need ? { x: Math.abs(need.dx), y: Math.abs(need.dy), r: Math.abs(need.turn) }[s[0]] : 9; toy[s[0]] += s[1] * (s[0] === 'r' ? Math.min(.45, Math.max(.15, left)) : Math.min(4, Math.max(1, left))); toy.x = Math.max(-45, Math.min(45, toy.x)); toy.y = Math.max(-45, Math.min(45, toy.y)); toy.r = Math.max(-4, Math.min(4, toy.r)) }
   const x = toy.canvas.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.translate(320, 240); x.rotate(-toy.r * Math.PI / 180); x.translate(-toy.x, -toy.y); x.drawImage(toy.wide, -toy.wide.width / 2, -toy.wide.height / 2)
   const pic = Scan.grey(toy.canvas), r = toy.now = Look.compare(toy.ref, pic), n = Words.next(r, null, 640), fits = r.say !== 'unsure' && r.px < 1.6
-  if (first) Stage.show(toy.a, toy.canvas, { left: 'recorded', right: 'today', spot: Look.spot(toy.ref, pic, r.M) }); else Stage.live(toy.canvas)
+  if (first) Stage.show(toy.a, toy.canvas, { left: 'example: recorded', right: 'example: today', spot: Look.spot(toy.ref, pic, r.M) }); else Stage.live(toy.canvas)
   document.querySelectorAll('[data-turn]').forEach(b => b.classList.toggle('hot', !fits && b.dataset.turn === n.way)); $('#play p').textContent = fits ? `It fits, within ${Words.px(Math.max(.1, r.px))} px. With your own camera an arrow leads you in the same way.` : `This is an example, a desk that we rendered. Today’s camera looks ${Words.px(r.px)} px away. Turn it until the lines meet.`
   if (first && window.innerWidth) head($('#head').dataset.text, hang(r.M, r.px), $('#pre').textContent); else head(fits ? 'Now the camera stands where it stood' : 'Does the camera stand where it stood?', fits ? 0 : hang(r.M, r.px), 'Your policy worked. Now it does not.'); window.toy = { px: r.px, fits, way: n.way }
 }
@@ -39,7 +39,7 @@ function fill(i, v) { const f = $(i ? '#second' : '#first'); folders[i] = null; 
 function asked() { const live = side() === 'live', s = $('#second'); s.disabled = live; s.placeholder = live ? 'the camera of this computer' : 'user/eval_dataset'; if (live && !folders[1]) s.value = ''; hints() }
 function hints() {
   const again = i => [/^example\//.test(folders[i].name) ? 'The example, it is inside this page. ' : 'A folder of this computer. ', el('button', { type: 'button', class: 'link', onclick: () => fill(i, '') }, 'Use a name instead')], open = i => el('button', { type: 'button', class: 'link', onclick: () => pick(i) }, 'open a folder')
-  $('#hint1').replaceChildren(...folders[0] ? again(0) : ['A name on Hugging Face, or ', open(0)])
+  $('#hint1').replaceChildren(...folders[0] ? again(0) : ['A LeRobot dataset on Hugging Face, or ', open(0)])
   $('#hint2').replaceChildren(...side() === 'live' ? ['Plug in the robot’s camera. You are asked before it opens.'] : folders[1] ? again(1) : ['A name, or ', open(1), '. Empty: only the recording is checked.'])
   $('#run').textContent = side() === 'live' ? 'Open camera' : $('#second').value.trim() ? 'Compare' : 'Look'
 }
@@ -57,8 +57,8 @@ function address(h) { history.replaceState(null, '', h || location.pathname + lo
 const HASH = (a, b) => '#' + [a, b].filter(Boolean).join('+')
 $('#ask').onsubmit = e => {
   e.preventDefault(); if ($('#ask').classList.contains('busy')) { const keep = [$('#first').value, $('#second').value], F = folders.slice(), v = side(); idle(); return [0, 1].forEach(i => F[i] ? take(i, F[i]) : fill(i, keep[i])) || choose(v) }          // stop, and keep what was typed
-  const F = $('#first'), S = $('#second'), a = folders[0] || clean(F.value), live = side() === 'live', b = live ? 'live' : folders[1] || clean(S.value) || null
-  for (const [f, v] of [[F, a], [S, b]]) if (typeof v === 'string' && v !== 'live' && !/^[^/\s]+\/[^/\s]+$/.test(v)) { f.focus(); head('Which recording?', .08); only(); return tell(v ? `“${v}” is not a name of a recording. It needs the form owner/name, as in the address of its page on Hugging Face.` : 'Type the name of the recording you trained on, in the form owner/name, or open its folder.') }
+  const F = $('#first'), S = $('#second'), live = side() === 'live', A = folders[0] ? { id: folders[0] } : Words.name(F.value), B = live ? { id: 'live' } : folders[1] ? { id: folders[1] } : S.value.trim() ? Words.name(S.value) : { id: null }, a = A.id, b = B.id
+  for (const [f, v] of [[F, A], [S, B]]) if (v.id === undefined) { f.focus(); head('Which recording?', .08); only(); return tell(v.why || 'Type the name of the recording you trained on, in the form owner/name, or open its folder.') }
   if (!folders[0]) F.value = a; if (b && !live && !folders[1]) S.value = b
   address(typeof a === 'string' && (!b || typeof b === 'string') ? HASH(a, live ? null : b) : ''); look(a, b)
 }
@@ -79,15 +79,17 @@ async function examine(set, late, c, me, stands, step) {
   if (o.kind === 'fixed') { tell('Finding the exact episode'); for (const s of o.steps) if (s.lost || s.px >= 2.5) await Scan.pin(set, c.key, o, s) } if (me !== run) throw Error('stopped')
   const w = rec.w = Words.camera(name, o); Object.assign(rec.report, w); delete rec.report.times; if (o.kind !== 'fixed') return rec
   places(o); Object.assign(rec.report, { places: o.places.map(p => ({ place: p.name, from: o.split ? Words.num(p.from) : p.from, to: o.split ? Words.num(p.to) : p.to, px: p.px == null ? null : +p.px.toFixed(1) })), largest: +o.most.toFixed(1) })
-  if (late) await compare(rec, late, me, step); return rec
+  if (late) await compare(set, rec, late, me, step); return rec
 }
 /** today's run against one camera of the recording */
-async function compare(rec, late, me, step) {
-  const { o, c, name } = rec, lc = late.cams.find(x => x.key === c.key) || late.cams.filter(x => !wrist(x.name) && !x.depth)[0]; if (!lc) return
+async function compare(set, rec, late, me, step) {
+  const { o, c, name } = rec; let lc = late.cams.find(x => x.key === c.key), as = ''
+  if (!lc) { const free = late.cams.filter(x => !x.depth && !wrist(x.name) && !set.cams.some(k => k.key === x.key)); let top = -1          // no camera of this name today: perhaps it has another name now
+    for (const x of free) { const K = await Scan.against(o, late, x.key, 4), n = K.filter(q => q.r).length; if (me !== run) throw Error('stopped'); if (n > top) { top = n; lc = x } } if (!lc) return; as = ` Today this camera is called “${lc.name}”.` }
   const seen = (i, m, pic) => { if (me !== run) throw Error('stopped'); tell(`Today’s run, episode ${i} of ${m}`); progress(pic, step(.7 + .3 * i / m), true) }, L = await Scan.against(o, late, lc.key, 10, seen); if (me !== run) throw Error('stopped'); if (!L.length) return
-  let now = { L, ...Words.today(name, L), cam: lc, n: L[L.length >> 1].n }
+  let now = { L, ...Words.today(name, L), cam: lc, n: L[L.length >> 1].n }; now.text += as
   // Not to be found, or very far off? Perhaps two cameras have changed places, or the computer has numbered them the other way round.
-  if (now.state === 'lost' || now.state === 'moved' && now.px > 25) for (const q of late.cams.filter(x => x.key !== lc.key && !x.depth)) {
+  if (!as && (now.state === 'lost' || now.state === 'moved' && now.px > 25)) for (const q of late.cams.filter(x => x.key !== lc.key && !x.depth)) {
     const K = await Scan.against(o, late, q.key, 6), hit = K.filter(x => x.r); if (!hit.length || hit.length < .6 * K.length) continue
     const best = hit.sort((a, b) => a.r.px - b.r.px)[hit.length >> 1]; if (now.state === 'moved' && best.r.px > .4 * now.px) continue; now = { L: K, state: 'swapped', short: `has changed places with “${q.name}”`, title: `${name} and ${q.name} are swapped`, text: `What “${name}” saw in the recording, “${q.name}” sees in today's run (${Words.px(best.r.px)} px off). The policy gets each picture in the wrong place. Swap the two camera numbers in the robot's settings.`, px: best.r.px, M: best.r.M, place: best.place, cam: q, n: best.n }; break }
   rec.now = now; rec.report.today = { state: now.state, short: now.short, title: now.title, text: now.text, px: now.px == null ? null : +now.px.toFixed(1), doubt: !!now.doubt }
@@ -184,7 +186,7 @@ function next(rec) {
   else {
     const T = { 'Leave out': [`--dataset.exclude_episodes="${list(out)}"`, 'Add this to lerobot-train (LeRobot 0.7 or newer).'], 'Keep only': [`--dataset.episodes="${list(S.keep)}"`, 'Add this to lerobot-train, also in older versions.'], 'New copy': [`lerobot-edit-dataset \\\n  --repo_id ${id} \\\n  --new_repo_id ${id}_one_place \\\n  --operation.type delete_episodes \\\n  --operation.episode_indices "${list(out)}"`, 'Makes a second recording. The old one stays as it is.'], 'Split': [`lerobot-edit-dataset \\\n  --repo_id ${id} \\\n  --operation.type split \\\n  --operation.splits '{${S.groups.map((g, i) => `"place_${Words.letter(i).toLowerCase()}": ${list(g)}`).join(', ')}}'`, 'Makes one recording for every place.'] }
     const pre = el('pre'), why = el('p'), copy = el('button', { type: 'button', onclick: async () => { copy.textContent = await copyText(pre.textContent) ? 'Copied' : 'Select the text and copy it'; setTimeout(() => copy.textContent = 'Copy', 1800) } }, 'Copy'), tabs = el('div', { class: 'tabs' }), set_ = k => { [...tabs.children].forEach(b => b.setAttribute('aria-pressed', b.textContent === k)); pre.textContent = T[k][0]; why.textContent = T[k][1] }
-    for (const k of Object.keys(T)) tabs.append(el('button', { type: 'button', onclick: () => set_(k) }, k)); C.replaceChildren(el('h2', {}, 'In the recording'), el('p', {}, `${S.keep.length} of ${set.eps.length} episodes come from the most common place (${runs(S.keep)}). ${out.length === 1 ? 'One comes' : out.length + ' come'} from another: ${runs(out)}.`), tabs, pre, why, el('div', { class: 'buttons' }, copy)); set_('Leave out')
+    for (const k of Object.keys(T)) tabs.append(el('button', { type: 'button', onclick: () => set_(k) }, k)); C.replaceChildren(el('h2', {}, 'In the recording'), el('p', {}, `${S.keep.length} of ${set.eps.length} episodes come from the most common place (${runs(S.keep)}). ${out.length === 1 ? 'One comes' : out.length + ' come'} from another: ${runs(out)}. To leave them out is a choice, not a must: whether it makes a policy better was not measured.`), tabs, pre, why, el('div', { class: 'buttons' }, copy)); set_('Leave out')
   }
   const size = p => o.looks.filter(x => x.n >= p.from && x.n <= p.to).length, P = o.places.slice().sort((a, b) => size(b) - size(a)), many = P.length > 1, say = p => many ? `Place ${p.name}, ${o.episodes === 1 ? lab(o, p.from) : 'episodes ' + lab(o, p.from)} to ${lab(o, p.to)}` : 'Open the camera'
   if (own) B.replaceChildren(el('h2', {}, 'On the desk'), el('p', {}, 'With your own recording you can open the camera here. You see the old view as a ghost, and an arrow says how to turn the camera until it fits.'), el('div', { class: 'buttons' }, el('button', { type: 'button', onclick: idle }, 'Try it with the example camera')))
@@ -199,8 +201,9 @@ $('#save').onclick = async () => { const s = shown, A = Words.answer([s.sel.repo
   const file = new File([b], f, { type: 'image/png' }); if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) return navigator.share({ files: [file] }).catch(() => { }); const a = el('a', { href: URL.createObjectURL(b), download: f }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); said('Saved as ' + f) }
 
 // ---------------------------------------------------------------- the live camera: then | now, and one thing to do
-let waiting = 0, stream = null, timer = 0, goals = [], goal = null, photo = null, hits = 0, none = 0; const video = el('video', { muted: '', playsinline: '' }); video.muted = true
-function stopLive() { clearTimeout(timer); timer = 0; stream?.getTracks().forEach(t => t.stop()); stream = null; photo = null; goal = null; goals = []; Stage.point(); window.judged = null }
+let waiting = 0, stream = null, timer = 0, goals = [], goal = null, photo = null, hits = 0, none = 0, wanted = 0; const video = el('video', { muted: '', playsinline: '' }); video.muted = true
+function stopStream() { wanted++; clearTimeout(timer); timer = 0; stream?.getTracks().forEach(t => t.stop()); stream = null; video.srcObject = null }
+function stopLive() { stopStream(); photo = null; goal = null; goals = []; Stage.point(); window.judged = null }
 const goalsOf = rec => rec.o.places.map(p => ({ rec, p, ref: rec.o.segs[p.seg].ref, n: rec.o.looks[rec.o.segs[p.seg].from].n }))
 /** from the start page: read a few episodes of every standing camera, open the camera at the same time, and compare at once */
 async function live(first, me) {
@@ -228,14 +231,16 @@ async function begin(G, me, error) {
   if (error) return noCamera(error); $('#again').hidden = true; $('#done').textContent = 'Close the camera'; await list(); tick()
 }
 async function aim(g) { g.still ||= await Scan.still(shown.set, g.rec.c.key, g.n); Stage.show(g.still, null, { left: `recorded, ${epi(g.rec.o, g.n)}`, right: 'live' }); $('#stage').classList.remove('one') }
+/** The browser may ask for a long time. Whoever says yes after leaving, or after asking for another camera, must not get a camera that nobody watches. */
 async function openCamera(id) {
-  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(Error('no'), { name: isSecureContext ? 'NoApi' : 'NotSecure' }); stream?.getTracks().forEach(t => t.stop())
-  const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, resizeMode: { ideal: 'none' }, ...id && { deviceId: { exact: id } } } }); stream = s; video.srcObject = s; await video.play()
+  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(Error('no'), { name: isSecureContext ? 'NoApi' : 'NotSecure' }); const mine = ++wanted; stream?.getTracks().forEach(t => t.stop())
+  const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, resizeMode: { ideal: 'none' }, ...id && { deviceId: { exact: id } } } }); if (mine !== wanted) { s.getTracks().forEach(t => t.stop()); throw Object.assign(Error('too late'), { name: 'TooLate' }) } stream = s; s.getVideoTracks()[0].onended = () => { if (stream === s) { stopStream(); noCamera({ name: 'Gone' }) } }
+   video.srcObject = s; await video.play()
 }
 async function list() { const D = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), now = stream.getVideoTracks()[0].getSettings().deviceId; $('#camrow').hidden = D.length < 2; $('#cams').replaceChildren(...D.map((d, i) => { const q = el('option', { value: d.deviceId }, d.label || 'camera ' + (i + 1)); q.selected = d.deviceId === now; return q })) }
 function noCamera(e) {
-  document.body.classList.remove('guide');   Stage.point(); Stage.look('seam'); $('#stage').classList.add('one'); $('#modes').hidden = true; $('#again').hidden = false; $('#done').textContent = 'Back'; $('#camrow').hidden = $('#mixrow').hidden = true; const other = ' You can also take a picture with the robot’s camera today and choose it below.'
-  const [h, t] = { NotSecure: ['This address may not open a camera', `Browsers give the camera only to pages with https and to localhost. This page came from ${location.protocol}//${location.host || 'a file'}. Open it at an https address, or start “python3 -m http.server” in its folder and open http://localhost:8000.`], NoApi: ['This browser has no way to the camera', 'Chrome, Edge, Firefox and Safari have one.'], NotAllowedError: ['The camera is not allowed', 'Click the sign beside the address, allow the camera for this page, then try again.'], NotFoundError: ['No camera was found', 'Plug in the robot’s camera and try again.'], NotReadableError: ['Another program is using the camera', 'Close lerobot-record or any other program that shows it, then try again.'] }[e.name] || ['The camera did not open', e.message || e.name]; head(h, .1); tell(t + other); window.judged = { say: 'nocamera', why: e.name }
+  if (e.name === 'TooLate') return; document.body.classList.remove('guide');   Stage.point(); Stage.look('seam'); $('#stage').classList.add('one'); $('#modes').hidden = true; $('#again').hidden = false; $('#done').textContent = 'Back'; $('#camrow').hidden = $('#mixrow').hidden = true; const other = ' You can also take a picture with the robot’s camera today and choose it below.'
+  const [h, t] = { NotSecure: ['This address may not open a camera', `Browsers give the camera only to pages with https and to localhost. This page came from ${location.protocol}//${location.host || 'a file'}. Open it at an https address, or start “python3 -m http.server” in its folder and open http://localhost:8000.`], NoApi: ['This browser has no way to the camera', 'Chrome, Edge, Firefox and Safari have one.'], NotAllowedError: ['The camera is not allowed', 'Click the sign beside the address, allow the camera for this page, then try again.'], NotFoundError: ['No camera was found', 'Plug in the robot’s camera and try again.'], Gone: ['The camera is gone', 'It was unplugged, or another program took it. Plug it in and try again.'], NotReadableError: ['Another program is using the camera', 'Close lerobot-record or any other program that shows it, then try again.'] }[e.name] || ['The camera did not open', e.message || e.name]; head(h, .1); tell(t + other); window.judged = { say: 'nocamera', why: e.name }
 }
 function tick() { if (!photo && !stream) return; if (photo || video.readyState >= 2) { const src = photo || video, pic = Scan.grey(src); Stage.live(src); judge(pic) } timer = setTimeout(tick, photo ? 700 : 120) }
 function judge(pic) {
@@ -248,21 +253,27 @@ function judge(pic) {
   Stage.point(n.fits ? 'ok' : n.way); if (n.fits) { head('It fits. Fasten the camera', 0, 'Compared with ' + at); tell(`Within ${Words.px(Math.max(.1, r.px))} px of the recording.`) } else { head(n.text, hang(r.M, Math.max(2.5, r.px)), 'Compared with ' + at); tell(n.slide ? `The far things fit, the near ones are ${Words.px(n.px)} px off.` : `${Words.px(r.px)} px to go`) }
 }
 $('#cams').onchange = e => { hits = 0; openCamera(e.target.value).catch(noCamera) }; $('#done').onclick = () => { const s = shown; stopLive(); if (s?.R.answer) { shown = s; run++; present(run) } else idle() }; $('#mix').oninput = e => $('#stage').style.setProperty('--mix', e.target.value / 100)
-$('#again').onclick = async () => { const G = goals, me = run; goals = G; const e = await openCamera().then(() => null, e => e); if (me === run) begin(G, me, e) }
-$('#shot').onchange = async e => { const f = e.target.files[0]; if (!f) return; stream?.getTracks().forEach(t => t.stop()); stream = null; clearTimeout(timer); photo = await createImageBitmap(f); $('#stage').classList.remove('one'); $('#modes').hidden = $('#mixrow').hidden = false; $('#again').hidden = true; Stage.look('ghost'); tick() }
+$('#again').onclick = async () => { const G = goals, me = run; goals = G; const e = await openCamera().then(() => null, e => e); if (me === run && e?.name !== 'TooLate') begin(G, me, e) }
+$('#shot').onchange = async e => { const f = e.target.files[0]; if (!f) return; const p = await createImageBitmap(f).catch(() => null); if (!p) return tell('This file is not a picture that the browser can open.'); if ($('#livebar').hidden) return; stopStream(); photo = p; $('#stage').classList.remove('one'); $('#modes').hidden = $('#mixrow').hidden = false; $('#again').hidden = true; Stage.look('ghost'); tick() }
 
 // ---------------------------------------------------------------- when it does not work: what happened, and what helps
 function trouble(e) {
   only(...shown ? ['cameras'] : []); const name = e.id || 'it', T = { 401: 0, 404: 0 }
-  if (e.meta && e.code in T) { head('No public recording has this name', .1); return tell(`Hugging Face does not show “${name}” (${e.code}). Check the spelling, or, if the recording is private, open its folder on this computer. LeRobot keeps your recordings in ~/.cache/huggingface/lerobot. Nothing is uploaded.`) }
+  const own = 'open its folder on this computer. LeRobot keeps your recordings in ~/.cache/huggingface/lerobot. Nothing is uploaded.'
+  if (e.meta && e.gated) { head('This recording asks for a login', .1); return tell(`“${name}” is open only to people whom its owner has let in. This page has no login. If you have the recording, ${own}`) }
+  if (e.meta && e.code === 404) { head(e.meta === 'meta/info.json' ? 'This is not a LeRobot recording that the page can read' : 'This recording is not complete', .1); return tell(`“${name}” is on Hugging Face, but it has no file ${e.meta}. ${e.meta === 'meta/info.json' ? 'Perhaps it is another kind of dataset, or it was made before format 2.0. This page reads 2.0, 2.1 and 3.0.' : ''}`) }
+  if (e.meta && e.code in T) { head('No public recording has this name', .1); return tell(`Hugging Face does not show “${name}”. Check the spelling. If the recording is private, ${own}`) }
+  if (e.lfs) { head('The films are not on this computer yet', .1); return tell('This folder holds only the small stand-ins that Git leaves for large files. Run “git lfs pull” in the folder, then open it again.') }
+  if (e.code === 'nofilm') { head('Films of this recording are missing', .1); return tell(`The folder has no “${e.file}”. Open the whole folder, with “meta”, “data” and “videos”.`) }
+  if (e.code === 'broken') { head('A film of this recording cannot be read', .1); return tell(`“${e.file}” is empty or cut off. Perhaps the recording was stopped before the film was closed, or the download broke.`) }
   if (e.code in T) { head('Films of this recording are missing', .1); return tell(`The list of episodes is there, but a file it names is not (${e.message.split('/').slice(-3).join('/')}). The owner may have changed the recording in between.`) }
   if (e.code === 'codec') { head(e.kind ? `This browser cannot open ${e.kind} films` : 'This browser cannot open these films', .1); return tell(e.kind === 'AV1' ? 'LeRobot stores its films as AV1. Chrome or Edge on a computer can open them. Safari can only on newer Apple chips (M3 or later, iPhone 15 Pro or later), and on an iPhone every browser is Safari inside.' : `${e.message} Try Chrome on a computer.`) }
   if (e.code === 'browser') { head('This browser is too old for this page', .1); return tell('It cannot take single pictures out of a film. Chrome, Edge, or a newer Safari or Firefox can.') }
-  if (e instanceof TypeError && /fetch|load/i.test(e.message) || e.name === 'TimeoutError') { head('Hugging Face does not answer', .1); return tell('Is this computer online? The example works without the net.') }
+  if (e instanceof TypeError && /fetch|load|network/i.test(e.message) || e.name === 'TimeoutError' || e.name === 'LineError') { const some = Film.traffic > 0 && navigator.onLine; head(some ? 'The connection to Hugging Face broke' : 'Hugging Face does not answer', .1); return tell(some ? 'Some of it came, then nothing more. Press the button again.' : 'Is this computer online? The example works without the net.') }
   head(e.head || 'That did not work', .1); tell(e.message)
 }
 
 for (const b of document.querySelectorAll('[data-turn]')) { const w = b.dataset.turn, d = { straight: 'M12 50h70M56 22l28 28-28 28', round: 'M22 66a32 32 0 1 1 28 16M62 66 46 82l18 12' }[w in { left: 1, right: 1, up: 1, down: 1 } ? 'straight' : 'round'], t = { left: 'rotate(180 50 50)', up: 'rotate(-90 50 50)', down: 'rotate(90 50 50)', ccw: 'matrix(-1 0 0 1 100 0)' }[w] || ''; b.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path transform="${t}" d="${d}" fill="none" stroke="currentColor" stroke-width="11"/></svg>`; b.onclick = () => turnToy(w) }
-function fromHash() { const h = decodeURIComponent(location.hash.slice(1)); if (!h) return idle(); if (h === 'example') return example(); const [a, b] = h.split('+'); if (!a.includes('/')) return idle(); fill(0, a); fill(1, b || ''); choose('run'); $('#ask').requestSubmit() }
+function fromHash() { let h = ''; try { h = decodeURIComponent(location.hash.slice(1)) } catch { } if (!h) return idle(); if (h === 'example') return example(); const [a, b] = h.split('+'); if (!a.includes('/')) return idle(); fill(0, a); fill(1, b || ''); choose('run'); $('#ask').requestSubmit() }
 addEventListener('hashchange', fromHash); hints()
 if (!('VideoDecoder' in window)) { idle(); trouble({ code: 'browser' }) } else fromHash()

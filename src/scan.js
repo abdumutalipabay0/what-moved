@@ -27,9 +27,9 @@ const Scan = (() => {
       stands: the owner says that it stands, so do not ask whether it rides.
       kind: 'fixed' | 'rides' (the camera sits on the arm or never stands still) | 'blank' (too little to see) */
   async function camera(set, cam, { max = 60, tell = () => { }, many = 10, stands = false } = {}) {
-    const all = pieces(set), n = all.length, m = Math.min(max, n), pick = Array.from({ length: m }, (_, i) => all[m > 1 ? Math.round(i * (n - 1) / (m - 1)) : 0]), L = []; let done = 0, bad = 0
-    await pool(pick, many, async (e, i) => { try { L[i] = await look(set, cam, e) } catch (x) { bad++; L[i] = null; if (x.code === 'codec' || x.code === 'browser' || bad > 3 && bad > done) throw x } tell(++done, m, L[i]?.pic) })
-    const A = L.filter(Boolean); if (!A.length) throw Error('no picture could be read'); const same = A.filter(x => x.shots[0].w === A[0].shots[0].w && x.shots[0].h === A[0].shots[0].h)
+    const all = pieces(set), n = all.length, m = Math.min(max, n), pick = Array.from({ length: m }, (_, i) => all[m > 1 ? Math.round(i * (n - 1) / (m - 1)) : 0]), L = []; let done = 0, bad = 0, why = null
+    await pool(pick, many, async (e, i) => { try { L[i] = await look(set, cam, e) } catch (x) { bad++; L[i] = null; why ||= x; if (x.code === 'codec' || x.code === 'browser' || bad > 3 && bad > done) throw x } tell(++done, m, L[i]?.pic) })
+    const A = L.filter(Boolean); if (!A.length) throw why; const same = A.filter(x => x.shots[0].w === A[0].shots[0].w && x.shots[0].h === A[0].shots[0].h)
     const out = { cam, picked: m, of: n, split: all !== set.eps && all.some(e => e.sub), episodes: set.eps.length, size: A[0].size, looks: same, unread: bad, other: A.length - same.length, segs: [], steps: [], inside: [] }
     // Does the camera itself ride? Then even inside one episode hardly anything stays where it was.
     for (const x of same) { x.half = Look.compare(x.shots[0], x.shots[3]); x.whole = Look.compare(x.shots[0], x.shots[6]) }
@@ -50,6 +50,8 @@ const Scan = (() => {
     const join = (i, M) => { same[i].M = M; same[i].seg = out.segs.length - 1; seg.to = i }
     // A camera that moved stays at its new place. A new place counts only if one of the next three episodes is seen from there too.
     const stays = i => same.slice(i + 1, i + 4).some(z => Look.compare(same[i].bg, z.bg).firm)
+    // After the last episode nothing comes that could say so. There the beginning, the middle and the end of the episode must all agree on the same move; then it is named, but as a "perhaps".
+    const atEnd = (x, r) => x === same[same.length - 1] && r.say === 'moved' && r.px >= 2.5 && !r.doubt && [0, 3, 6].every(k => { const q = Look.compare(seg.ref, x.shots[k]); return q.say === 'moved' && Math.hypot(q.dx - r.dx, q.dy - r.dy) < Math.max(1.5, .15 * r.px) })
     fresh(0, Look.ONE)
     for (let i = 1; i < same.length; i++) {
       const x = same[i], q0 = same.slice(0, i).findLast(z => !z.skip), r = Look.compare(seg.ref, x.bg), p = Look.compare(q0.bg, x.bg); x.r = r; x.p = p
@@ -59,11 +61,11 @@ const Scan = (() => {
       let M = r.say === 'moved' ? Look.then(seg.M, r.M) : p.say === 'moved' ? Look.then(q0.M, p.M) : null
       for (let s = out.segs.length - 2; s >= 0; s--) { if (out.segs[s].isle !== seg.isle) continue; const q = Look.compare(out.segs[s].ref, x.bg); if (q.firm) { M = Look.then(out.segs[s].M, q.M); break } if (!M && q.say === 'moved') M = Look.then(out.segs[s].M, q.M) }
       if (!M && Look.calm(seg.ref, x.bg) >= .3) { join(i, q0.M); x.vague = true }          // much still stands where it stood: hard to see, but not another view
-      else if (stays(i)) fresh(i, M); else { x.skip = true; x.M = null; x.seg = -1; x.odd = M ? r.px : null }
+      else if (stays(i)) fresh(i, M); else if (M && atEnd(x, r)) { fresh(i, M); x.only = true } else { x.skip = true; x.M = null; x.seg = -1; x.odd = M ? Look.far(M, x.bg.w, x.bg.h) : null }
     }
     const W = same[0].bg.w, H = same[0].bg.h
     for (const x of same) if (x.M) x.px = Look.far(x.M, W, H)
-    for (let i = 0; i + 1 < same.length; i++) { const a = same[i], b = same.slice(i + 1).find(z => !z.skip); if (a.skip || !b) continue; if (a.seg !== b.seg) { const lost = out.segs[b.seg].lost, M = lost ? null : Look.then(Look.undo(a.M), b.M); out.steps.push({ a, b, M, px: M ? Look.far(M, W, H) : null, lost }) } }
+    for (let i = 0; i + 1 < same.length; i++) { const a = same[i], b = same.slice(i + 1).find(z => !z.skip); if (a.skip || !b) continue; if (a.seg !== b.seg) { const lost = out.segs[b.seg].lost, only = !!b.only, M = lost ? null : Look.then(Look.undo(a.M), b.M); out.steps.push({ a, b, M, px: M ? Look.far(M, W, H) : null, lost, only }) } }
     // a move while an episode was running: the start is seen from the place before, the end from the place after
     same.forEach((x, i) => { if (x.whole.say !== 'moved' || x.whole.px < 2) return; x.restless = true; const a = same.slice(Math.max(0, i - 2), i), b = same.slice(i + 1, i + 3), firm = (u, v) => Look.compare(u, v).firm
       if (a.length && b.length && a.some(z => firm(z.bg, x.shots[0])) && b.some(z => firm(x.shots[6], z.bg)) && !a.some(u => b.some(v => firm(u.bg, v.bg)))) out.inside.push({ x, M: x.whole.M, px: x.whole.px }) })

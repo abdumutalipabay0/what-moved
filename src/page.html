@@ -9,18 +9,20 @@
 <h1 id="head" aria-live="polite"><span class="l"></span><span class="r" aria-hidden="true"></span></h1>
 <p id="text"></p>
 <form id="ask">
-<div class="side then"><label class="top" for="first">The recording you trained on</label><input id="first" placeholder="user/dataset" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="hint1">A name on Hugging Face, or <button type="button" class="link" data-folder="0">open a folder</button></p></div>
+<div class="side then"><label class="top" for="first">The recording you trained on</label><input id="first" placeholder="user/dataset" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="hint1">A LeRobot dataset on Hugging Face, or <button type="button" class="link" data-folder="0">open a folder</button></p></div>
 <div class="knot"><button class="go" id="run">Look</button></div>
 <div class="side now"><div class="top" role="radiogroup" aria-label="Compare with"><label><input type="radio" name="now" value="run" checked><span>A run recorded today</span></label><label><input type="radio" name="now" value="live"><span>The camera, live</span></label></div><input id="second" aria-label="A run recorded today" placeholder="user/eval_dataset" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="hint2"></p></div>
 <input id="files" type="file" webkitdirectory hidden></form>
+
+<section id="play" hidden><p>This is an example, a desk that we rendered. Turn today's camera until the lines meet.</p><div class="keys"><button type="button" data-turn="ccw" aria-label="Roll the camera counter-clockwise"></button><button type="button" data-turn="left" aria-label="Turn the camera left"></button><button type="button" data-turn="up" aria-label="Tip the camera up"></button><button type="button" data-turn="down" aria-label="Tip the camera down"></button><button type="button" data-turn="right" aria-label="Turn the camera right"></button><button type="button" data-turn="cw" aria-label="Roll the camera clockwise"></button></div></section>
 
 <figure id="stage" data-mode="seam">
 <div id="pic"><canvas id="then" width="640" height="480"></canvas><canvas id="now" width="640" height="480"></canvas><canvas id="lines" width="640" height="480"></canvas><i class="edge"></i><i class="line"></i><span class="tag" id="left">recorded</span><span class="tag" id="right">today</span><div id="arrow" aria-hidden="true"></div><canvas id="loupe" role="slider" tabindex="0" aria-label="Seam between the two pictures, with a magnifier. Move it with the arrow keys." aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></canvas></div>
 <figcaption><div id="modes" role="group" aria-label="How to compare"><button type="button" data-mode="seam">Seam</button><button type="button" data-mode="ghost">Ghost</button><button type="button" data-mode="blink">Blink</button><button type="button" data-mode="lines">Lines</button></div><div id="keep"><button type="button" class="link" id="save">Save this picture</button><button type="button" class="link" id="link">Copy a link</button><span id="said" role="status"></span></div></figcaption>
 </figure>
 
-<section id="play" hidden><p>This is an example, a desk that we rendered. Turn today's camera until the lines meet.</p><div class="keys"><button type="button" data-turn="ccw" aria-label="Roll the camera counter-clockwise"></button><button type="button" data-turn="left" aria-label="Turn the camera left"></button><button type="button" data-turn="up" aria-label="Tip the camera up"></button><button type="button" data-turn="down" aria-label="Tip the camera down"></button><button type="button" data-turn="right" aria-label="Turn the camera right"></button><button type="button" data-turn="cw" aria-label="Roll the camera clockwise"></button></div>
-<p class="small">See all that the page tells: <button type="button" class="link" id="own">run the example recording</button> (nothing is loaded from the net), or <button type="button" class="link" id="hub">LeRobot's own SO-101 recording</button> (5 MB from Hugging Face, about half a minute).</p></section>
+<p class="small" id="more" hidden>See all that the page tells: <button type="button" class="link" id="own">run the example recording</button> (nothing is loaded from the net), or <button type="button" class="link" id="hub">LeRobot's own SO-101 recording</button> (5 MB from Hugging Face, about half a minute).</p>
+
 
 <section id="livebar" hidden><div class="row"><label id="camrow">Camera <select id="cams"></select></label><label id="mixrow">Old view <input type="range" id="mix" min="0" max="100" value="45"></label><label class="file">Take a picture from today instead<input type="file" id="shot" accept="image/*"></label><button type="button" id="again">Try the camera again</button><button type="button" id="done">Close the camera</button></div>
 <p class="small">Use the same resolution and the same crop as in the recording. If the far things fit and the near ones do not, slide the camera instead of turning it. The picture of the camera stays in this browser.</p></section>
@@ -34,7 +36,7 @@
 <p><b>A moved camera is not proof.</b> The page says that the camera moved. It does not say that this is why your policy fails. Light, objects, a loose gripper or a wrong joint zero do the same harm.</p>
 <ul>
 <li>Less than 2.5 px (of a picture 640 wide) counts as “stood still”.</li>
-<li>A move that lasts for one episode only is left out, and so is one in the last episode.</li>
+<li>If only one single episode is seen from another place, the page names it but does not count it. If it is the last one, the page says “may have moved”.</li>
 <li>Of 14 claims of 5 px and more in 60 public recordings, 2 were wrong when checked by eye. Both of these were cameras on the arm or in a simulation. Cameras on the arm are now also known by the joint readings.</li>
 <li>If a big board or mat is pushed, that can look like a moved camera. The page then says “perhaps”, but not always.</li>
 <li>In plain scenes with moves over 50 px the amount can be wrong by tens of pixels. That it moved is still right.</li>
