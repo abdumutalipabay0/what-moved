@@ -7,7 +7,7 @@ const Film = (() => {
     if (x instanceof Blob) return { size: x.size, here: true, async read(a, b) { return x.slice(a, b).arrayBuffer() } }
     const s = { size: null, url: x, paid: 0, async read(a, b) {
       for (let k = 0; ; k++) {
-        let r; try { r = await fetch(s.url, { cache: 'no-store', signal: AbortSignal.timeout([9000, 15000, 30000, 60000][k] || 60000), headers: { Range: `bytes=${a}-${b - 1}` } }) } catch (e) { if (k > 3) throw e; await new Promise(o => setTimeout(o, 500 * 2 ** k)); continue }
+        let r; try { r = await fetch(s.url, { cache: 'no-store', signal: AbortSignal.timeout([9000, 15000, 30000, 60000][k] || 60000), headers: { Range: `bytes=${a}-${b - 1}` } }) } catch (e) { if (k > 4) throw Object.assign(Error('the line broke'), { name: 'LineError' }); await new Promise(o => setTimeout(o, 500 * 2 ** k)); continue }
         asked++
         if (r.status === 429 || r.status >= 500) { if (k > 4) throw Error('the server asks us to wait (' + r.status + ')'); await new Promise(o => setTimeout(o, (+r.headers.get('retry-after') || 2 ** k) * 1000)); continue }
         if (r.status === 403 && s.url !== x) { s.url = x; continue }
@@ -24,14 +24,14 @@ const Film = (() => {
 
   async function open(x) {
     const src = source(x); let at = 0, moov = null
-    let head = new DataView(await src.read(0, 65536)), base = 0
+    let head = new DataView(await src.read(0, 65536)), base = 0; const first = String.fromCharCode(...new Uint8Array(head.buffer, 0, Math.min(40, head.byteLength)))
     for (let k = 0; k < 40 && !moov; k++) {
       if (at + 16 > base + head.byteLength) { if (src.size !== null && at >= src.size) break; base = at; head = new DataView(await src.read(at, at + 65536)) ; if (!head.byteLength) break }
       const i = at - base; let n = u32(head, i); const t = name(head, i + 4); if (n === 1) n = Number(head.getBigUint64(i + 8)); if (n < 8) break
       if (t === 'moov') { const have = head.byteLength - i; if (have >= n) moov = new DataView(head.buffer, i, n); else { const rest = await src.read(at + have, at + n), all = new Uint8Array(n); all.set(new Uint8Array(head.buffer, i)); all.set(new Uint8Array(rest), have); moov = new DataView(all.buffer) } }
       at += n
     }
-    if (!moov) throw Error('no table of contents in this film')
+    if (!moov) throw Object.assign(Error('no table of contents in this film'), { code: 'broken', file: x.webkitRelativePath || x.path || x.name || String(x).split('?')[0].split('/').slice(-3).join('/'), lfs: /^version https:\/\/git-lfs/.test(first) })
     const d = new DataView(moov.buffer.slice(moov.byteOffset, moov.byteOffset + moov.byteLength)), L = d.byteLength
     for (const [box, a, b] of boxes(d, 8, L)) { if (box !== 'trak') continue
       const h = inside(d, a, b, ['mdia', 'hdlr']); if (!h || name(d, h[0] + 8) !== 'vide') continue
