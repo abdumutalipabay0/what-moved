@@ -33,7 +33,7 @@ const LeRobot = (() => {
     const sheet = file => { if (!sheets.has(file) && paid > LIMIT) return null; if (!sheets.has(file)) sheets.set(file, (async () => { const g = get(file); if (!g) return null; const src = Film.source(g), P = await Parquet.read(src, [key, 'episode_index'], LIMIT); paid += src.paid || 0; const at = new Map; P.episode_index.forEach((e, i) => at.has(e) || at.set(e, i)); return { v: P[key], at } })()); return sheets.get(file) }
     /** episode -> a function from the number of a picture to the readings of the joints, or null when they are not there */
     set.readings = async e => { if (!key) return null; const o = { episode_chunk: Math.floor(e.n / (info.chunks_size || 1000)), episode_index: Math.floor(e.n), chunk_index: e.data?.[0], file_index: e.data?.[1] }
-      const s = await sheet(fill(info.data_path || 'data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet', o)).catch(() => null), a = s?.at.get(Math.floor(e.n)); if (a == null || (a + e.len) * wide > s.v.length) return null
+      const s = await sheet(fill(info.data_path || 'data/chunk-{episode_chunk:03d}/episode_{episode_index:06d}.parquet', o))?.catch(() => null), a = s?.at.get(Math.floor(e.n)); if (a == null || (a + e.len) * wide > s.v.length) return null
       return i => { const k = (a + Math.max(0, Math.min(e.len - 1, i))) * wide; return s.v.slice(k, k + wide) } }
     const opened = new Map
     set.reel = file => { if (!opened.has(file)) { const g = get(file); opened.set(file, g ? Film.open(g) : Promise.reject(Object.assign(Error('missing in the folder: ' + file), { code: 'nofilm', file }))) } return opened.get(file) }
