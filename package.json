@@ -1,0 +1,11 @@
+{
+  "name": "what-moved",
+  "version": "0.1.0",
+  "description": "Does your robot's camera stand where it stood when you recorded? Checks LeRobot recordings.",
+  "type": "module",
+  "bin": { "what-moved": "what-moved.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": { "build": "node build.mjs", "test": "node build.mjs --check && node test/run.mjs" },
+  "license": "MIT",
+  "private": true
+}

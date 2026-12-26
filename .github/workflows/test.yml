@@ -1,0 +1,22 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Chrome is already on this machine. No package is installed and no recording is loaded from the net.
+      - run: npm test
+      - run: node test/run.mjs --pictures out --only=Two
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: out

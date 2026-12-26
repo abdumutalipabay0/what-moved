@@ -1,0 +1,14 @@
+// node test/webkit.mjs [folder for pictures] : the page in the engine of Safari, on a Mac. No window appears, nothing is kept.
+import { serve, ROOT } from '../chrome.mjs'; import { spawnSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
+const out = process.argv[2] && path.resolve(process.argv[2]), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'what-moved-webkit-')), bin = path.join(tmp, 'seer'), b = spawnSync('swiftc', ['-O', '-o', bin, path.join(ROOT, 'test/webkit.swift')], { encoding: 'utf8' }); if (b.status) { console.log(b.stderr); process.exit(2) }
+const site = await serve(), at = `http://127.0.0.1:${site.port}/index.html`; let bad = 0
+const see = (address, ready, value, pic = '-', w = 1280, dark) => new Promise(ok => { const c = spawn(bin, [address, ready, value, pic, String(w), ...dark ? ['dark'] : []]); let s = ''; c.stdout.on('data', d => s += d); c.on('close', () => ok(s.trim())) }), say = (what, yes, more) => { if (!yes) bad++; console.log(`${yes ? '  ok   ' : '  WRONG'} ${what}   ${more}`) }, pic = n => out ? path.join(out, n + '.png') : '-'
+console.log('Safari engine:', await see(at, 'window.toy', "navigator.userAgent.replace(/.*AppleWebKit/, 'AppleWebKit')"))
+console.log('  opens:', await see(at, 'window.toy', "Promise.all([['H.264', 'avc1.640028'], ['H.265', 'hvc1.1.6.L93.B0'], ['VP9', 'vp09.00.10.08'], ['AV1', 'av01.0.04M.08']].map(async ([n, codec]) => n + ' ' + (await VideoDecoder.isConfigSupported({ codec, codedWidth: 640, codedHeight: 480 })).supported))"))
+const still = v => `(document.querySelector('h1 .r').style.transition = 'none', ${v})`          // a page that nobody sees does not run its movements
+let r = await see(at, 'window.toy', still('window.toy'), pic('webkit_empty')); say('the first page', /"px":17\.\d/.test(r), r)
+r = await see(at, 'window.toy', still('window.toy'), pic('webkit_empty_390'), 390, true); say('the first page, narrow and dark', /"px":17\.\d/.test(r), r)
+r = JSON.parse(await see(at + '#example', 'window.report', still('window.report'), pic('webkit_example')) || '{}'); say('the example recording', r.answer?.state === 'moved' && Math.abs(r.cameras[0].today.px - 17.22) < 1, r.error || r.answer?.head)
+for (const net of process.argv.slice(3)) { const t = Date.now(), s = await see(`${at}#${net}`, 'window.report', 'window.report'); let v = {}; try { v = JSON.parse(s) } catch { } say(net, !!v.answer, `${v.error || v.answer?.head || s}   ${((Date.now() - t) / 1000).toFixed(0)} s`) }
+r = await see(at, 'window.toy', "(look('nobody/x', 'live'), new Promise(o => setTimeout(() => o([isSecureContext, !!navigator.mediaDevices]), 1500)))"); console.log('  camera on localhost (safe context, camera offered):', r)
+site.close(); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(bad ? 1 : 0)

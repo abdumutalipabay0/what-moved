@@ -1,0 +1,10 @@
+// node test/film.mjs : the pictures and the short film in pictures/, made from our own rendered desk. Needs Chrome and ffmpeg.
+import { start, ROOT, sleep } from '../chrome.mjs'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawnSync } from 'node:child_process'
+const c = await start(), out = path.join(ROOT, 'pictures'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'what-moved-film-')); fs.mkdirSync(out, { recursive: true }); let n = 0
+const p = await c.open('index.html', { width: 1120, height: 1010, scale: 1 }); await p.until('window.toy.px'); await sleep(500)
+const snap = async (times = 1) => { const f = path.join(tmp, String(n).padStart(4, '0') + '.png'); await p.shot(f); for (let i = 1; i < times; i++) fs.copyFileSync(f, path.join(tmp, String(n + i).padStart(4, '0') + '.png')); n += times }
+await snap(14); for (let k = 0; k < 20 && !(await p.js('window.toy.fits')); k++) { await p.js("document.querySelector('[data-turn].hot').click()"); for (let i = 0; i < 4; i++) { await snap(); await sleep(25) } await snap(3) } await snap(22)
+const r = spawnSync('ffmpeg', ['-v', 'error', '-y', '-framerate', '10', '-i', path.join(tmp, '%04d.png'), '-filter_complex', 'scale=760:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160:stats_mode=full[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle', '-loop', '0', path.join(out, 'turn.gif')], { encoding: 'utf8' }); if (r.status) console.log(r.stderr)
+fs.rmSync(tmp, { recursive: true, force: true }); await p.close()
+for (const [name, dark, js] of [['result', false, ''], ['lines', true, "Stage.look('lines')"]]) { const q = await c.open('index.html#example', { width: 1120, height: 1010, dark }); await q.until('window.report'); if (js) await q.js(js); await sleep(500); await q.shot(path.join(out, name + '.png'), name === 'result'); await q.close() }
+console.log(fs.readdirSync(out).map(f => f + ' ' + (fs.statSync(path.join(out, f)).size / 1e6).toFixed(2) + ' MB').join('\n')); await c.stop(); process.exit(0)
