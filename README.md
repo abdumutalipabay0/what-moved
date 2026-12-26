@@ -20,7 +20,7 @@ Type the name of your recording, and the page tells you
 - **whether the camera moved**, how far, and in which direction
 - **when**: "after episode 7", or at which minute of one long run
 - **whether two cameras changed places**
-- **which episodes** come from which place, as a line that you can paste into LeRobot
+- **which episodes** come from which place, as a line that you can paste into LeRobot, and which ones it is not sure about
 - **how to put it back**: open the camera on the page, and an arrow and a ghost of the old picture lead you to the old place
 
 ![The result: today's camera stands 17 px off, and inside the recording it moved after episode 7](pictures/result.png)
@@ -43,13 +43,13 @@ node what-moved.mjs user/dataset user/eval_dataset --json
 node what-moved.mjs ./my_dataset --picture out.png
 ```
 
-Exit code 0: nothing moved. 1: something moved. 2: it could not look.
+Exit code 0: nothing moved. 1: something moved. 2: it could not look, or it is not sure about some episodes and names them.
 
 ## How it decides
 
 When a camera moves, everything in the picture moves together. When a hand, the arm or an object moves, the rest stands still. So every small piece of edge has a vote between two stories: "nothing moved" and "all moved by the same turn, shift and zoom". Every part of the picture has the same number of votes, so one busy corner cannot decide.
 
-From each episode seven single pictures are read, not the film. The middle value of every pixel removes the arm. A new place counts only if a later episode is seen from there too. If only the last episode is seen from a new place, the page says "may have moved". Of recordings with more than 60 episodes, 60 are looked at, and then the ones between, until the exact episode is found.
+From each episode seven single pictures are read, not the film. The middle value of every pixel removes the arm. A new place counts only if a later episode is seen from there too. If only the last episode is seen from a new place, the page says "may have moved". An episode during which the camera was moved belongs to no place. And when the pictures do not say from where an episode was filmed, the page says "not sure" and does not keep it without a word. Of recordings with more than 60 episodes, 60 are looked at, and then the ones between, until the exact episode is found.
 
 A camera on the arm has no place to compare. It is known by its name (`wrist`, `hand`, `grip`), by a picture that never stands still, or by the joint readings: if the picture changes nearly everywhere, nearly every time the joints move, the camera rides on the arm. You can overrule this on the page ("It stands. Check it").
 

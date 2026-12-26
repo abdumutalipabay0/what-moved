@@ -8,7 +8,7 @@
      --json              the numbers
      --picture out.png   the page as a picture
 
-   Exit code 0: nothing moved. 1: something moved. 2: could not look.
+   Exit code 0: nothing moved. 1: something moved. 2: could not look, or not sure about some episodes.
    With two recordings the code is about the second one only. After 10 minutes it gives up with code 2. */
 import { start } from './chrome.mjs'; import fs from 'node:fs'; import path from 'node:path'
 const args = process.argv.slice(2), json = args.includes('--json'), say = t => console.log(json ? JSON.stringify({ error: t }) : 'Could not look. ' + t), stop = t => { say(t); process.exit(2) }
@@ -32,8 +32,8 @@ try {
   else if (r.error) say(r.error)
   else {
     console.log(`${r.answer.head}\n${r.answer.text}\n\n${r.recording}${r.today ? ' and ' + r.today : ''}, ${r.episodes} episode${r.episodes === 1 ? '' : 's'}. Pixels of a picture 640 wide.`)
-    for (const k of r.cameras) { console.log(`\n${k.camera}: ${k.short}${k.today ? `\n  today: ${k.today.short}. ${k.today.text}` : ''}`); if (k.places?.length > 1) console.log(k.places.map(p => `  place ${p.place}: ${p.from === p.to ? `episode ${p.from}` : `episodes ${p.from} to ${p.to}`}, ${p.px === null ? 'cannot be measured' : p.px + ' px from A'}`).join('\n')) }
+    for (const k of r.cameras) { console.log(`\n${k.camera}: ${k.short}${k.today ? `\n  today: ${k.today.short}. ${k.today.text}` : ''}`); if (k.places?.length > 1) console.log(k.places.map(p => `  place ${p.place}: ${p.from === p.to ? `episode ${p.from}` : `episodes ${p.from} to ${p.to}`}, ${p.px === null ? 'cannot be measured' : p.px + ' px from A'}`).join('\n')); if (k.during) console.log(`  in no place: ${await p.js(L => Words.which(L, 99), k.during)}, the camera moved meanwhile`); if (k.unsure) console.log(`  not sure: ${await p.js(L => Words.which(L, 99), k.unsure)}`) }
   }
-  // "nothing moved" may only be said when every standing camera could be read
-  if (!r.error) code = r.answer.state === 'none' ? 2 : r.answer.state !== 'still' ? 1 : r.cameras.some(k => k.state === 'unread') ? 2 : 0
+  // "nothing moved" may only be said when every standing camera could be read, and every episode that was looked at has a place
+  if (!r.error) code = r.answer.state === 'none' ? 2 : r.answer.state !== 'still' ? 1 : r.cameras.some(k => k.state === 'unread' || !r.today && (k.unsure || k.missing)) ? 2 : 0
 } catch (e) { say(e.message) } finally { await c?.stop(); process.exit(code) }
