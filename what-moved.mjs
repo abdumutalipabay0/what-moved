@@ -8,26 +8,32 @@
      --json              the numbers
      --picture out.png   the page as a picture
 
-   Exit code 0: nothing moved. 1: something moved. 2: could not look. */
+   Exit code 0: nothing moved. 1: something moved. 2: could not look.
+   With two recordings the code is about the second one only. After 10 minutes it gives up with code 2. */
 import { start } from './chrome.mjs'; import fs from 'node:fs'; import path from 'node:path'
-const args = process.argv.slice(2), at = args.indexOf('--picture'), picture = at >= 0 ? args.splice(at, 2)[1] : null, json = args.includes('--json'), names = args.filter(x => !x.startsWith('--')).slice(0, 2)
-if (!names.length) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0].split('/*')[1].trim()); process.exit(2) }
+const args = process.argv.slice(2), json = args.includes('--json'), say = t => console.log(json ? JSON.stringify({ error: t }) : 'Could not look. ' + t), stop = t => { say(t); process.exit(2) }
+if (args.includes('--help') || args.includes('-h') || !args.length) { console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('*/')[0].split('/*')[1].trim()); process.exit(args.length ? 0 : 2) }
+const at = args.indexOf('--picture'), picture = at >= 0 ? args.splice(at, 2)[1] : null; if (at >= 0 && (!picture || picture.startsWith('--'))) stop('--picture needs a file name, for example --picture out.png')
+const odd = args.find(x => x.startsWith('-') && x !== '--json'), names = args.filter(x => !x.startsWith('-')); if (odd) stop(`There is no option ${odd}. There are --json and --picture out.png.`)
+if (!names.length || names.length > 2) stop(`Give one or two recordings, not ${names.length}.`)
 
 // a folder is handed to the page through the small server of this tool, under /0/ or /1/; it does not leave the computer
-const folder = s => /^[.~/\\]|^[A-Za-z]:/.test(s) || fs.existsSync(path.join(s, 'meta/info.json')), local = names.map(s => folder(s) ? path.resolve(s.replace(/^~(?=\/)/, process.env.HOME || '~')) : null)
+const folder = s => /^[.~/\\]|^[A-Za-z]:/.test(s) || fs.statSync(s, { throwIfNoEntry: false })?.isDirectory(), local = names.map(s => folder(s) ? path.resolve(s.replace(/^~(?=\/)/, process.env.HOME || '~')) : null)
 const map = p => { const m = /^\/([01])\/(.+)$/.exec(p), root = m && local[m[1]]; if (!root) return; const f = path.join(root, m[2]); return f.startsWith(root + path.sep) ? f : undefined }
-const ask = names.map((s, i) => local[i] ? { base: `/${i}/`, name: path.basename(local[i]) } : s.replace(/^https?:\/\/huggingface\.co\/(datasets\/)?/, '').split(/[?#]/)[0].split('/').slice(0, 2).join('/'))
 
 let code = 2, c
 try {
-  for (const f of local) if (f && !fs.existsSync(path.join(f, 'meta/info.json'))) throw Error(`${f} has no meta/info.json, so it is not a LeRobot recording`)
-  c = await start([], map); const p = await c.open('index.html'); await p.until('window.toy', 30000); await p.js((a, b) => { look(a, b) }, ask[0], ask[1] || null); await p.until('window.report', 600000); const r = await p.js('window.report')
+  for (const f of local) if (f && !fs.existsSync(path.join(f, 'meta/info.json'))) throw Error(fs.existsSync(f) ? `${f} has no meta/info.json, so it is not a LeRobot recording (or it is older than format 2.0)` : `There is no folder ${f}`)
+  c = await start([], map); const p = await c.open('index.html'); await p.until('window.toy', 30000)
+  const ask = []; for (const [i, s] of names.entries()) { if (local[i]) { ask.push({ base: `/${i}/`, name: path.basename(local[i]) }); continue } const n = await p.js(s => Words.name(s), s); if (!n.id) throw Error(n.path ? `There is no folder ${s}` : n.why || 'The name is empty.'); ask.push(n.id) }
+  await p.js((a, b) => { look(a, b) }, ask[0], ask[1] || null); await p.until('window.report', 600000).catch(e => { throw /too long/.test(e.message) ? Error('It took longer than 10 minutes.') : e }); const r = await p.js('window.report')
   if (picture) await p.shot(picture, true)
   if (json) console.log(JSON.stringify(r, null, 1))
-  else if (r.error) console.log('Could not look. ' + r.error)
+  else if (r.error) say(r.error)
   else {
-    console.log(`${r.answer.head}\n${r.answer.text}\n\n${r.recording}${r.today ? ' and ' + r.today : ''}, ${r.episodes} episodes. Pixels of a picture 640 wide.`)
-    for (const k of r.cameras) { console.log(`\n${k.camera}: ${k.short}${k.today ? `\n  today: ${k.today.short}. ${k.today.text}` : ''}`); if (k.places?.length > 1) console.log(k.places.map(p => `  place ${p.place}: episodes ${p.from} to ${p.to}, ${p.px === null ? 'cannot be measured' : p.px + ' px from A'}`).join('\n')) }
+    console.log(`${r.answer.head}\n${r.answer.text}\n\n${r.recording}${r.today ? ' and ' + r.today : ''}, ${r.episodes} episode${r.episodes === 1 ? '' : 's'}. Pixels of a picture 640 wide.`)
+    for (const k of r.cameras) { console.log(`\n${k.camera}: ${k.short}${k.today ? `\n  today: ${k.today.short}. ${k.today.text}` : ''}`); if (k.places?.length > 1) console.log(k.places.map(p => `  place ${p.place}: ${p.from === p.to ? `episode ${p.from}` : `episodes ${p.from} to ${p.to}`}, ${p.px === null ? 'cannot be measured' : p.px + ' px from A'}`).join('\n')) }
   }
-  code = r.error || !r.cameras.some(k => k.places) ? 2 : r.cameras.some(k => k.today ? k.today.state !== 'still' : ['moved', 'crept'].includes(k.state)) ? 1 : 0
-} catch (e) { console.log(json ? JSON.stringify({ error: e.message }) : 'Could not look. ' + e.message) } finally { await c?.stop(); process.exit(code) }
+  // "nothing moved" may only be said when every standing camera could be read
+  if (!r.error) code = r.answer.state === 'none' ? 2 : r.answer.state !== 'still' ? 1 : r.cameras.some(k => k.state === 'unread') ? 2 : 0
+} catch (e) { say(e.message) } finally { await c?.stop(); process.exit(code) }
