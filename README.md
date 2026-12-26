@@ -35,13 +35,13 @@ node what-moved.mjs ./my_dataset --picture out.png
 
 Exit code 0: nothing moved. 1: something moved, or perhaps moved. 2: could not look, or nothing could be compared.
 
+![The result for the example: today's camera stands 17 px off, and inside the recording it moved after episode 7](pictures/result.png)
+
 ## What leaves your computer
 
-Read in Chrome's own network log, 26 December 2026. With the example and with a folder the page asks nobody. With a name it asks `huggingface.co` and its film store `hf.co`, only GET requests, nothing is sent along. The picture of the live camera is not sent. The camera stops when you close the view, go back to the start page or change the address, also if you leave while the browser is still asking for permission.
+Read in Chrome's own network log, 26 December 2026. With the example and with a folder the page asks nobody. With a name it asks `huggingface.co` and its film store `hf.co` for the files of that recording. These are GET requests without any content. The picture of the live camera is not sent. The camera stops when you close the view, go back to the start page or change the address, also if you leave while the browser is still asking for permission.
 
 The command line tool starts your Chrome without a window. Chrome itself then makes about five short calls to Google, as it always does; they do not contain the name of the recording.
-
-![The result for the example: today's camera stands 17 px off, and inside the recording it moved after episode 7](pictures/result.png)
 
 ## How it decides
 
