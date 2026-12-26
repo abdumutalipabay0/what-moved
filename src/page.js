@@ -1,6 +1,7 @@
 /* what-moved: the page. (MIT) */
 const wrist = k => /wrist|hand|grip/i.test(k)
-const EXAMPLE = JSON.parse($('#example').textContent || '{}'), HF = 'lerobot/svla_so101_pickplace'
+const EXAMPLE = JSON.parse($('#example').textContent || '{}'); [['then', '#soon0'], ['now', '#soon1']].forEach(([k, q]) => { EXAMPLE[k] = $(q).src.split(',')[1] })
+const HF = 'lerobot/svla_so101_pickplace'
 let run = 0, shown = null                                  // shown: what is on the page now: {set, late, recs, sel, first, second, own}
 const folders = [null, null]
 

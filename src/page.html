@@ -2,12 +2,12 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>What moved? Does your robot's camera stand where it stood?</title>
 <meta name="description" content="Your policy worked and now it does not. This page compares your LeRobot recording with today and says whether the camera moved, how far, and how to put it back.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M3 9h13v6H3z' fill='%23b5124f'/%3E%3Cpath d='M16 14h13v6H16z' fill='%23006f9e'/%3E%3C/svg%3E">
-<style>/*CSS*/</style></head><body>
+<style>/*CSS*/</style></head><body class="idle"><script>if (location.hash.length > 1) document.body.className = ''</script>
 <header><a href="#" class="mark" id="home"><span>What m</span><span>oved?</span></a><nav><button type="button" class="link" data-fold="how">How it decides</button><button type="button" class="link" data-fold="limits">What it cannot see</button></nav></header>
 <main>
 <p id="pre">Your policy worked. Now it does not.</p>
-<h1 id="head" aria-live="polite"><span class="l"></span><span class="r" aria-hidden="true"></span></h1>
-<p id="text"></p>
+<h1 id="head" aria-live="polite" data-text="Does the camera stand where it stood?" style="--off:-.13em"><span class="l">Does the camera stand where it stood?</span><span class="r" aria-hidden="true">Does the camera stand where it stood?</span></h1>
+<p id="text">When somebody pushes the camera by a few pixels, no log says so. This page compares the pictures of your LeRobot recording with today, says how far the camera moved, and helps you to put it back. Nothing is uploaded.</p>
 <form id="ask">
 <div class="side then"><label class="top" for="first">The recording you trained on</label><input id="first" placeholder="user/dataset" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="hint" id="hint1">A LeRobot dataset on Hugging Face, or <button type="button" class="link" data-folder="0">open a folder</button></p></div>
 <div class="knot"><button class="go" id="run">Look</button></div>
@@ -17,7 +17,7 @@
 <section id="play" hidden><p>This is an example, a desk that we rendered. Turn today's camera until the lines meet.</p><div class="keys"><button type="button" data-turn="ccw" aria-label="Roll the camera counter-clockwise"></button><button type="button" data-turn="left" aria-label="Turn the camera left"></button><button type="button" data-turn="up" aria-label="Tip the camera up"></button><button type="button" data-turn="down" aria-label="Tip the camera down"></button><button type="button" data-turn="right" aria-label="Turn the camera right"></button><button type="button" data-turn="cw" aria-label="Roll the camera clockwise"></button></div></section>
 
 <figure id="stage" data-mode="seam">
-<div id="pic"><canvas id="then" width="640" height="480"></canvas><canvas id="now" width="640" height="480"></canvas><canvas id="lines" width="640" height="480"></canvas><i class="edge"></i><i class="line"></i><span class="tag" id="left">recorded</span><span class="tag" id="right">today</span><div id="arrow" aria-hidden="true"></div><canvas id="loupe" role="slider" tabindex="0" aria-label="Seam between the two pictures, with a magnifier. Move it with the arrow keys." aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></canvas></div>
+<div id="pic"><!-- the example as plain pictures: there before the rest of this file has come --><img class="soon" id="soon0" alt="" src="data:image/jpeg;base64,/*THEN*/"><div class="soon half"><img id="soon1" alt="" src="data:image/jpeg;base64,/*NOW*/"></div><canvas id="then" width="640" height="480"></canvas><canvas id="now" width="640" height="480"></canvas><canvas id="lines" width="640" height="480"></canvas><i class="edge"></i><i class="line"></i><span class="tag" id="left">recorded</span><span class="tag" id="right">today</span><div id="arrow" aria-hidden="true"></div><canvas id="loupe" role="slider" tabindex="0" aria-label="Seam between the two pictures, with a magnifier. Move it with the arrow keys." aria-valuemin="0" aria-valuemax="100" aria-valuenow="50"></canvas></div>
 <figcaption><div id="modes" role="group" aria-label="How to compare"><button type="button" data-mode="seam">Seam</button><button type="button" data-mode="ghost">Ghost</button><button type="button" data-mode="blink">Blink</button><button type="button" data-mode="lines">Lines</button></div><div id="keep"><button type="button" class="link" id="save">Save this picture</button><button type="button" class="link" id="link">Copy a link</button><span id="said" role="status"></span></div></figcaption>
 </figure>
 
