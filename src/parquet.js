@@ -30,7 +30,10 @@ const Parquet = (() => {
   async function read(src, names, limit = Infinity) {
     if (!src.size) await src.read(0, 16)
     if (src.size < 6e6) { const all = await src.read(0, src.size), size = src.size; src = { size, read: async (a, b) => all.slice(a, b) } }      // one question instead of hundreds
-    let tail = new Uint8Array(await src.read(Math.max(0, src.size - 65536), src.size)); const L = tail.length, n = new DataView(tail.buffer).getUint32(L - 8, true)
+    let tail = new Uint8Array(await src.read(Math.max(0, src.size - 65536), src.size)); const L = tail.length
+    // The table of contents of such a file is its last part. A program that stops before it has closed the file leaves one without it.
+    if (L < 12 || String.fromCharCode(...tail.subarray(L - 4)) !== 'PAR1') throw Object.assign(Error('this table has no end'), { code: 'open', lfs: /^version https:\/\/git-lfs/.test(String.fromCharCode(...tail.subarray(0, 40))) })
+    const n = new DataView(tail.buffer).getUint32(L - 8, true)
     if (n + 8 > L) tail = new Uint8Array(await src.read(src.size - n - 8, src.size))
     const [F] = thrift(tail, tail.length - 8 - n), txt = x => new TextDecoder().decode(x), out = {}
     // how deep each column is nested

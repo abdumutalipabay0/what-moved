@@ -23,7 +23,7 @@ Add `--json` for the numbers and `--picture out.png` for the page as a picture. 
 |---|---|
 | 0 | nothing moved |
 | 1 | something moved, or perhaps moved (`doubt: true`) |
-| 2 | could not look: no such recording, no standing camera, one short episode only, no camera in common, no Chrome |
+| 2 | could not look: no such recording, a recording that was never closed, no standing camera, one short episode only, no camera in common, no Chrome |
 
 With two recordings the code is about the second one only. It gives up after 10 minutes. A private recording has no login here: give its folder.
 

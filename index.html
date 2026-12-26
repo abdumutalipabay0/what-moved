@@ -407,7 +407,10 @@ const Parquet = (() => {
   async function read(src, names, limit = Infinity) {
     if (!src.size) await src.read(0, 16)
     if (src.size < 6e6) { const all = await src.read(0, src.size), size = src.size; src = { size, read: async (a, b) => all.slice(a, b) } }      // one question instead of hundreds
-    let tail = new Uint8Array(await src.read(Math.max(0, src.size - 65536), src.size)); const L = tail.length, n = new DataView(tail.buffer).getUint32(L - 8, true)
+    let tail = new Uint8Array(await src.read(Math.max(0, src.size - 65536), src.size)); const L = tail.length
+    // The table of contents of such a file is its last part. A program that stops before it has closed the file leaves one without it.
+    if (L < 12 || String.fromCharCode(...tail.subarray(L - 4)) !== 'PAR1') throw Object.assign(Error('this table has no end'), { code: 'open', lfs: /^version https:\/\/git-lfs/.test(String.fromCharCode(...tail.subarray(0, 40))) })
+    const n = new DataView(tail.buffer).getUint32(L - 8, true)
     if (n + 8 > L) tail = new Uint8Array(await src.read(src.size - n - 8, src.size))
     const [F] = thrift(tail, tail.length - 8 - n), txt = x => new TextDecoder().decode(x), out = {}
     // how deep each column is nested
@@ -452,7 +455,7 @@ const LeRobot = (() => {
     if (v < 3) { const L = (await text('meta/episodes.jsonl')).split('\n').filter(s => s.trim()).map(s => JSON.parse(s)); set.eps = L.map(e => ({ n: e.episode_index, len: e.length }))
       set.film = (e, cam) => ({ file: fill(info.video_path || 'videos/chunk-{episode_chunk:03d}/{video_key}/episode_{episode_index:06d}.mp4', { episode_chunk: Math.floor(e.n / (info.chunks_size || 1000)), video_key: cam, episode_index: e.n }), from: 0, to: e.len / info.fps }) }
     else { const T = {}, want = ['episode_index', 'length', 'data/chunk_index', 'data/file_index', ...cams.flatMap(c => ['chunk_index', 'file_index', 'from_timestamp', 'to_timestamp'].map(k => `videos/${c.key}/${k}`))]; let seen = 0
-      for (let c = 0, f = 0; seen < info.total_episodes; f++) { const g = get(`meta/episodes/chunk-${String(c).padStart(3, '0')}/file-${String(f).padStart(3, '0')}.parquet`); let P; try { if (!g) throw { code: 404 }; P = await Parquet.read(Film.source(g), want) } catch (e) { if (e.code !== 404) throw e; if (!f) break; c++; f = -1; continue } for (const k in P) (T[k] ||= []).push(...P[k]); seen = T.episode_index.length }
+      for (let c = 0, f = 0; seen < info.total_episodes; f++) { const file = `meta/episodes/chunk-${String(c).padStart(3, '0')}/file-${String(f).padStart(3, '0')}.parquet`, g = get(file); let P; try { if (!g) throw { code: 404 }; P = await Parquet.read(Film.source(g), want) } catch (e) { if (e.code === 'open') Object.assign(e, { file, id: typeof x === 'string' ? x : x.name || '' }); if (e.code !== 404) throw e; if (!f) break; c++; f = -1; continue } for (const k in P) (T[k] ||= []).push(...P[k]); seen = T.episode_index.length }
       if (!T.episode_index) throw Object.assign(Error('The list of episodes (meta/episodes) is missing.'), { head: 'This recording is not complete' })
       set.eps = T.episode_index.map((n, i) => ({ n, len: T.length[i], i, data: T['data/chunk_index'] && [T['data/chunk_index'][i], T['data/file_index'][i]] })).sort((a, b) => a.n - b.n)
       set.film = (e, cam) => { const q = k => T[`videos/${cam}/${k}`][e.i]; return { file: fill(info.video_path, { video_key: cam, chunk_index: q('chunk_index'), file_index: q('file_index') }), from: q('from_timestamp'), to: q('to_timestamp') } } }
@@ -879,7 +882,7 @@ async function look(first, second = null) {
   const me = ++run; stopLive(); window.report = null; shown = null; if (second === 'live') return live(first, me); only('stage'); busy(true); Stage.look('seam'); Stage.show(blankLike({ width: 640, height: 480 }), null, { left: '', right: '' }); head('Reading the list of episodes'); tell('')
   const R = { recording: typeof first === 'string' ? first : first.name || 'folder', today: second && (typeof second === 'string' ? second : second.name || 'folder'), cameras: [] }
   try {
-    const set = await LeRobot.open(first), late = second ? await LeRobot.open(second) : null; if (me !== run) return; R.episodes = set.eps.length
+    const set = await LeRobot.open(first), late = second ? await LeRobot.open(second).catch(e => { throw Object.assign(e, { other: R.recording }) }) : null; if (me !== run) return; R.episodes = set.eps.length
     const cams = set.cams.filter(c => !c.depth), stand = cams.filter(c => !wrist(c.name)), use = stand.length ? stand : cams; if (!cams.length) throw Object.assign(Error('It has no films, only numbers or single pictures.'), { head: 'This recording has no films' })
     const recs = []; for (const [k, c] of use.entries()) recs.push(await examine(set, late, c, me, false, x => (k + x) / use.length))
     if (recs.every(r => r.error)) throw recs[0].error
@@ -1038,14 +1041,15 @@ function trouble(e) {
   if (e.meta && e.gated) { head('This recording asks for a login', .1); return tell(`“${name}” is open only to people whom its owner has let in. This page has no login. If you have the recording, ${own}`) }
   if (e.meta && e.code === 404) { head(e.meta === 'meta/info.json' ? 'This is not a LeRobot recording that the page can read' : 'This recording is not complete', .1); return tell(`“${name}” is on Hugging Face, but it has no file ${e.meta}. ${e.meta === 'meta/info.json' ? 'Perhaps it is another kind of dataset, or it was made before format 2.0. This page reads 2.0, 2.1 and 3.0.' : ''}`) }
   if (e.meta && e.code in T) { head('No public recording has this name', .1); return tell(`Hugging Face does not show “${name}”. Check the spelling. If the recording is private, ${own}`) }
-  if (e.lfs) { head('The films are not on this computer yet', .1); return tell('This folder holds only the small stand-ins that Git leaves for large files. Run “git lfs pull” in the folder, then open it again.') }
+  if (e.lfs) { head('The files are not on this computer yet', .1); return tell('This folder holds only the small stand-ins that Git leaves for large files. Run “git lfs pull” in the folder, then open it again.') }
+  if (e.code === 'open') { head(e.id ? `“${e.id}” was never finished` : 'This recording was never finished', .1); return tell(`Its list of episodes (${e.file}) breaks off, so the page cannot tell where one episode ends and the next begins. LeRobot cannot open it either. This happens when the program stops, or uploads, before the recording is closed. ${e.other ? `The other recording, “${e.other}”, is not the problem: it can be checked alone. ` : ''}Perhaps the copy on the computer that recorded it is whole: open its folder here, or upload it again.`) }
   if (e.code === 'nofilm') { head('Films of this recording are missing', .1); return tell(`The folder has no “${e.file}”. Open the whole folder, with “meta”, “data” and “videos”.`) }
   if (e.code === 'broken') { head('A film of this recording cannot be read', .1); return tell(`“${e.file}” is empty or cut off. Perhaps the recording was stopped before the film was closed, or the download broke.`) }
   if (e.code in T) { head('Films of this recording are missing', .1); return tell(`The list of episodes is there, but a file it names is not (${e.message.split('/').slice(-3).join('/')}). The owner may have changed the recording in between.`) }
   if (e.code === 'codec') { head(e.kind ? `This browser cannot open ${e.kind} films` : 'This browser cannot open these films', .1); return tell(e.kind === 'AV1' ? 'LeRobot stores its films as AV1. Chrome or Edge on a computer can open them. Safari can only on newer Apple chips (M3 or later, iPhone 15 Pro or later), and on an iPhone every browser is Safari inside.' : `${e.message} Try Chrome on a computer.`) }
   if (e.code === 'browser') { head('This browser is too old for this page', .1); return tell('It cannot take single pictures out of a film. Chrome, Edge, or a newer Safari or Firefox can.') }
   if (e instanceof TypeError && /fetch|load|network/i.test(e.message) || e.name === 'TimeoutError' || e.name === 'LineError') { const some = Film.traffic > 0 && navigator.onLine; head(some ? 'The connection to Hugging Face broke' : 'Hugging Face does not answer', .1); return tell(some ? 'Some of it came, then nothing more. Press the button again.' : 'Is this computer online? The example works without the net.') }
-  head(e.head || 'That did not work', .1); tell(e.message)
+  head(e.head || 'That did not work', .1); tell((e.other ? 'This is about today’s run. ' : '') + e.message)
 }
 
 for (const b of document.querySelectorAll('[data-turn]')) { const w = b.dataset.turn, d = { straight: 'M12 50h70M56 22l28 28-28 28', round: 'M22 66a32 32 0 1 1 28 16M62 66 46 82l18 12' }[w in { left: 1, right: 1, up: 1, down: 1 } ? 'straight' : 'round'], t = { left: 'rotate(180 50 50)', up: 'rotate(-90 50 50)', down: 'rotate(90 50 50)', ccw: 'matrix(-1 0 0 1 100 0)' }[w] || ''; b.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true"><path transform="${t}" d="${d}" fill="none" stroke="currentColor" stroke-width="11"/></svg>`; b.onclick = () => turnToy(w) }
