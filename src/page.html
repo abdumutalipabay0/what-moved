@@ -35,18 +35,19 @@
 <details id="limits"><summary>What it cannot see, and where it was wrong</summary>
 <p><b>A moved camera is not proof.</b> The page says that the camera moved. It does not say that this is why your policy fails. Light, objects, a loose gripper or a wrong joint zero do the same harm.</p>
 <ul>
-<li>Less than 2.5 px (of a picture 640 wide) counts as “stood still”.</li>
+<li>Less than 2.5 px (of a picture 640 wide) counts as “stood still”. Of 20 hidden moves of 2.6 to 5 px, 2 were missed. Of 24 from 5 px on, none.</li>
 <li>If only one single episode is seen from another place, the page names it but does not count it. If it is the last one, the page says “may have moved”.</li>
 <li>Of 14 claims of 5 px and more in 60 public recordings, 2 were wrong when checked by eye. Both of these were cameras on the arm or in a simulation. Cameras on the arm are now also known by the joint readings.</li>
 <li>If a big board or mat is pushed, that can look like a moved camera. The page then says “perhaps”, but not always.</li>
 <li>In plain scenes with moves over 50 px the amount can be wrong by tens of pixels. That it moved is still right.</li>
 <li>A camera on the arm over a quite empty and evenly white table can still pass for a standing one. If you know that it rides, ignore its line.</li>
-<li>Turning and sliding the camera look alike when all things are equally far away.</li>
+<li>Turning and sliding the camera look alike. When the page says “it fits”, the table can still be off: by 9 px or more in one of ten rendered tries. Look at the ghost too.</li>
+<li>The live part sees one single picture, with the arm in it. With such pictures 149 of 168 hidden moves were found, 17 got “no match”, and 2 were called right although they were 13 px off. Move the arm out of the picture.</li>
 <li>The live part was tested with a film in place of a camera, not yet at a real robot.</li>
 </ul></details>
 <details id="how"><summary>How it decides</summary>
 <p>When a camera moves, everything in the picture moves together. When a hand, the arm or an object moves, the rest stands still. So every small piece of edge has a vote between two stories: “nothing moved” and “all moved by the same turn, shift and zoom”. Every part of the picture has the same number of votes, so one busy corner cannot decide.</p>
-<p>From each episode the page takes seven single pictures and keeps the middle value of every pixel, which removes the arm. A new place counts only if a later episode is seen from there too. A picture that changes nearly everywhere whenever the joints move comes from a camera on the arm, and is left out.</p>
+<p>From each episode the page takes seven single pictures and keeps the middle value of every pixel, which removes the arm. A new place counts only if a later episode is seen from there too. Of long recordings it looks at 60 episodes first. A picture that changes nearly everywhere whenever the joints move comes from a camera on the arm, and is left out.</p>
 <p>The page asks only Hugging Face, for single pictures (about 1 to 20 MB in all, not the whole films). Nothing is uploaded or stored. All distances are pixels of a picture 640 wide.</p></details>
 </section>
 </main>
