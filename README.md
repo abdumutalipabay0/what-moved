@@ -55,7 +55,7 @@ A camera on the arm has no place to compare. It is known by its name (`wrist`, `
 
 ![The view "Lines": outlines of the recording and of today on top of each other](pictures/lines.png)
 
-How exact it is, on real and on rendered recordings: [measured](docs/measured.md). In short: on real pictures it found 24 of 24 hidden moves of 5 pixels and more at the exact episode, and in 180 comparisons where nothing moved it never said that something did.
+How exact it is, on real and on rendered recordings: [measured](docs/measured.md). In short: on real pictures it found 25 of 25 hidden moves of 5 pixels and more at the exact episode, and in 290 comparisons where nothing moved it never said that something did.
 
 **Good to know.** A moved camera is a suspect, not a proof: put it back and evaluate again. Moves under 2.5 pixels count as "stood still". The live camera is the newest part: trust the ghost picture more than one single "it fits", and [tell me](https://github.com/abdumutalipabay0/what-moved/issues) how it went at your arm.
 
